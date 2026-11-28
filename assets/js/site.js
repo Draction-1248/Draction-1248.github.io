@@ -207,21 +207,71 @@
     purple: "#c58bff", slate: "#d8d8d8"
   };
 
+  /* ---------- 丝线（原站 wire-pulse / tether 结构，逐字复刻） ----------
+     fall2026.html @32136 (mobile-navigation) 与 @133619 (content-rail-wire)：
+     每条曲线一个 <g> = linearGradient + tether path + 2 组 wire-pulse-group，
+     每组 6 段，stroke-opacity .16 → .0266；全部 path 的 d 初始为 "M0 0"，
+     真实坐标由 initCoverWires() 用 getBoundingClientRect() 运行时写入。
+     旧实现把弧线 d 写死在字符串里、只有 3 条 pulse，属于「壳子」。 */
+  var PULSE_OPACITY = [
+    0.16, 0.13333333333333336, 0.1066666666666667,
+    0.08000000000000002, 0.05333333333333335, 0.026666666666666665
+  ];
+
+  function wirePulseGroup(index) {
+    var seg = "";
+    for (var s = 0; s < 6; s++) {
+      seg += '<path class="wire-pulse" d="M0 0" pathLength="100" fill="none"' +
+             ' vector-effect="non-scaling-stroke" stroke="currentColor"' +
+             ' stroke-opacity="' + PULSE_OPACITY[s] + '"' +
+             ' style="--wire-pulse-segment:' + s + '"></path>';
+    }
+    return '<g class="wire-pulse-group" style="--wire-pulse-index:' + index + '">' +
+           seg + "</g>";
+  }
+
+  function wireUnitHtml(kind, idx) {
+    var body = "";
+    if (kind === "branch") {
+      var gid = "wire-grad-" + idx;
+      body = '<defs><linearGradient gradientUnits="userSpaceOnUse" id="' + gid +
+             '" x1="0" y1="0" x2="0" y2="0">' +
+               '<stop offset="0" stop-color="currentColor" stop-opacity="0.2"/>' +
+               '<stop offset="0.5" stop-color="currentColor" stop-opacity="0.04"/>' +
+               '<stop offset="1" stop-color="currentColor" stop-opacity="0.17"/>' +
+             "</linearGradient></defs>" +
+             '<path class="wire-tether" d="M0 0" pathLength="1" fill="none"' +
+             ' stroke="url(#' + gid + ')" stroke-width="0.75"' +
+             ' vector-effect="non-scaling-stroke"/>';
+    } else if (kind === "arc") {
+      body = '<path class="wire-arc" d="M0 0" fill="none" vector-effect="non-scaling-stroke"/>';
+    } else {
+      body = '<path class="wire-guide" d="M0 0" fill="none" vector-effect="non-scaling-stroke"/>';
+    }
+    var flows = '<g class="wire-flows mobile-navigation-pulses">' +
+                  wirePulseGroup(0) + wirePulseGroup(0.618) +
+                "</g>";
+    return '<g class="wire-unit wire-unit--' + kind + '" data-kind="' + kind +
+           '" data-idx="' + idx + '">' + body + flows + "</g>";
+  }
+
+  function coverWiresHtml() {
+    var n = CHAPTERS.length, i, out = "";
+    for (i = 0; i < 8; i++) out += wireUnitHtml("arc", i);      /* 同心弧网格 */
+    for (i = 0; i < n; i++) out += wireUnitHtml("branch", i);   /* 扇形发散分支 */
+    for (i = 0; i < n; i++) out += wireUnitHtml("guide", i);    /* 每行水平引导线 */
+    return '<svg preserveAspectRatio="none" aria-hidden="true">' + out + "</svg>";
+  }
+
+  function gsnWiresHtml() {
+    var n = CHAPTERS.length, out = "";
+    for (var i = 0; i < n; i++) out += wireUnitHtml("guide", i);
+    return '<div class="gsn__wires" aria-hidden="true">' +
+             '<svg preserveAspectRatio="none">' + out + "</svg></div>";
+  }
+
   function sidenavHtml() {
     var n = CHAPTERS.length;
-    var grid = "", flows = "", j, R;
-    for (j = 0; j < n + 3; j++) {
-      R = 100 - 11 * j;
-      var idx = j < n ? ' data-idx="' + j + '"' : "";
-      grid += '<path' + idx + ' d="M' + R + ' 0 A' + R + " " + R +
-              ' 0 0 1 0 ' + R + '"></path>';
-    }
-    for (j = 0; j < 3; j++) {
-      R = 100 - 11 * (j + 1);
-      flows += '<path class="sidenav__pulse" pathLength="100" ' +
-               'style="--wire-delay:' + (-1.3 * j).toFixed(2) + 's" ' +
-               'd="M' + R + ' 0 A' + R + " " + R + ' 0 0 1 0 ' + R + '"></path>';
-    }
     var items = CHAPTERS.map(function (c, i) {
       var k = Math.sqrt(1 - Math.pow(i / (n - 1), 2));
       var guide = (420 - 80 * i) + "%";
@@ -234,10 +284,102 @@
           '<span class="sidenav__dot" aria-hidden="true"></span>' +
         "</a></li>";
     }).join("");
-    return '<svg class="sidenav__arcs" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
-             '<g class="sidenav__grid">' + grid + "</g>" +
-             '<g class="sidenav__flows">' + flows + "</g></svg>" +
-           '<ol class="sidenav__list">' + items + "</ol>";
+    return '<ol class="sidenav__list">' + items + "</ol>";
+  }
+
+  /* 当前章节色同步给两套丝线层 */
+  function syncWireAccent(idx, color) {
+    var hosts = [el("cover-wires"), el("global-sidenav")], h, i;
+    for (i = 0; i < hosts.length; i++) {
+      h = hosts[i];
+      if (!h) continue;
+      if (h.style && h.style.setProperty) h.style.setProperty("--wire-accent", color);
+      if (!h.querySelectorAll) continue;
+      h.querySelectorAll(".wire-unit.is-active").forEach(function (u) {
+        if (u.classList) u.classList.remove("is-active");
+      });
+      var kind = h.id === "global-sidenav" ? "guide" : "branch";
+      var u = h.querySelector('.wire-unit--' + kind + '[data-idx="' + idx + '"]');
+      if (u && u.classList) u.classList.add("is-active");
+    }
+  }
+
+  /* 按真实像素计算每条 path 的 d（原站 d="M0 0" 只是占位） */
+  function initCoverWires() {
+    var host = el("cover-wires");
+    if (!host) return;
+    host.innerHTML = coverWiresHtml();
+    var svg = host.querySelector("svg");
+    if (!svg || !svg.querySelectorAll) return;
+    var units = svg.querySelectorAll(".wire-unit");
+    var cover = el("top");
+    var n = CHAPTERS.length;
+
+    function layout() {
+      if (!cover || !cover.getBoundingClientRect) return;
+      var cr = cover.getBoundingClientRect();
+      var W = cr.width, H = cr.height;
+      if (!W || !H) return;
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      var dotEls = document.querySelectorAll(".sidenav__dot");
+      var pts = [];
+      for (var i = 0; i < dotEls.length; i++) {
+        if (!dotEls[i].getBoundingClientRect) continue;
+        var r = dotEls[i].getBoundingClientRect();
+        pts.push({ x: r.left + r.width / 2 - cr.left,
+                   y: r.top + r.height / 2 - cr.top });
+      }
+      if (!pts.length) return;
+      var x0 = pts[0].x, y0 = pts[0].y;
+      var reach = Math.max(140, W - x0 - 28);
+      var rowStep = Math.max(30, (H - y0 - 40) / n);
+
+      for (var u = 0; u < units.length; u++) {
+        var unit = units[u];
+        var kind = unit.getAttribute("data-kind");
+        var idx = parseInt(unit.getAttribute("data-idx"), 10) || 0;
+        var d = "", gx = x0 + reach, gy = y0;
+        if (kind === "arc") {
+          var R = reach * (0.28 + 0.095 * idx);
+          d = "M" + (x0 + R).toFixed(1) + " " + y0.toFixed(1) +
+              " A" + R.toFixed(1) + " " + R.toFixed(1) + " 0 0 1 " +
+              x0.toFixed(1) + " " + (y0 + R).toFixed(1);
+          gx = x0 + R; gy = y0 + R * 0.6;
+        } else if (kind === "branch") {
+          var tx = x0 + reach * (0.42 + 0.13 * idx);
+          var ty = y0 + 24 + idx * rowStep;
+          d = "M" + x0.toFixed(1) + " " + y0.toFixed(1) +
+              " C" + (x0 + (tx - x0) * 0.58).toFixed(1) + " " + y0.toFixed(1) +
+              " " + (tx - (tx - x0) * 0.3).toFixed(1) + " " + ty.toFixed(1) +
+              " " + tx.toFixed(1) + " " + ty.toFixed(1);
+          gx = tx; gy = ty;
+        } else {
+          var p = pts[idx] || pts[0];
+          var len = reach * (0.28 + 0.095 * idx);
+          d = "M" + p.x.toFixed(1) + " " + p.y.toFixed(1) +
+              " L" + (p.x + len).toFixed(1) + " " + p.y.toFixed(1);
+        }
+        var paths = unit.querySelectorAll("path");
+        for (var q = 0; q < paths.length; q++) paths[q].setAttribute("d", d);
+        var grad = unit.querySelector("linearGradient");
+        if (grad) {
+          grad.setAttribute("x1", x0.toFixed(1)); grad.setAttribute("y1", y0.toFixed(1));
+          grad.setAttribute("x2", gx.toFixed(1)); grad.setAttribute("y2", gy.toFixed(1));
+        }
+      }
+    }
+
+    layout();
+    var timer = null;
+    function relayout() { clearTimeout(timer); timer = setTimeout(layout, 120); }
+    if (window.addEventListener) window.addEventListener("resize", relayout, { passive: true });
+    if ("ResizeObserver" in window) {
+      try { new ResizeObserver(layout).observe(host); } catch (e) {}
+    }
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      try { document.fonts.ready.then(layout); } catch (e) {}
+    }
+    if (window.requestAnimationFrame) window.requestAnimationFrame(layout);
   }
 
   function initSidenav() {
@@ -250,14 +392,17 @@
       else if (nav.style) nav.style[k] = v;
     }
     function setActive(idx, on) {
-      if (idx == null || !nav.querySelector) return;
-      var p = nav.querySelector('path[data-idx="' + idx + '"]');
-      if (p && p.classList) p.classList.toggle("is-active", on);
+      if (idx == null) return;
+      var w = el("cover-wires");
+      if (!w || !w.querySelector) return;
+      var u = w.querySelector('.wire-unit--branch[data-idx="' + idx + '"]');
+      if (u && u.classList) u.classList.toggle("is-active", on);
     }
     function clearArcs() {
-      if (!nav.querySelectorAll) return;
-      nav.querySelectorAll("path[data-idx]").forEach(function (p) {
-        if (p.classList) p.classList.remove("is-active");
+      var w = el("cover-wires");
+      if (!w || !w.querySelectorAll) return;
+      w.querySelectorAll(".wire-unit.is-active").forEach(function (u) {
+        if (u.classList) u.classList.remove("is-active");
       });
     }
     function onEnter(e) {
@@ -282,6 +427,8 @@
     if (btn && btn.addEventListener) {
       btn.addEventListener("click", function () {
         var hidden = nav.classList.toggle("is-hidden");
+        var w = el("cover-wires");
+        if (w && w.classList) w.classList.toggle("is-hidden", hidden);
         btn.setAttribute("aria-pressed", hidden ? "false" : "true");
       });
     }
@@ -302,8 +449,7 @@
           currentIdx = a.getAttribute("data-idx");
           var color = SECTION_COLORS[a.getAttribute("data-c")] || "#ffffff";
           setVar("--sidenav-accent", color);
-          clearArcs();
-          setActive(currentIdx, true);
+          syncWireAccent(currentIdx, color);
 
           /* 同一章节侦测结果同步给全站固定侧栏 */
           var g = el("global-sidenav");
@@ -335,7 +481,8 @@
           '<span class="gsn__dot" aria-hidden="true"></span>' +
         "</a></li>";
     }).join("");
-    return '<nav aria-label="Sections">' +
+    return gsnWiresHtml() +
+           '<nav aria-label="Sections">' +
              '<div class="gsn__cap">SECTIONS / ' +
                String(CHAPTERS.length).padStart(2, "0") + "</div>" +
              '<ol class="gsn__list">' + items + "</ol>" +
@@ -374,6 +521,50 @@
     update();
   }
 
+  /* 全站侧栏丝线同样按真实像素计算 d（与封面共用 wire-pulse 结构） */
+  function initGlobalWires() {
+    var g = el("global-sidenav");
+    if (!g || !g.querySelector) return;
+    var wrap = g.querySelector(".gsn__wires");
+    if (!wrap) return;
+    var svg = wrap.querySelector("svg");
+    if (!svg || !svg.querySelectorAll) return;
+    var units = wrap.querySelectorAll(".wire-unit");
+
+    function layout() {
+      if (!g.getBoundingClientRect) return;
+      var gr = g.getBoundingClientRect();
+      /* 窄屏时 .global-sidenav 被 display:none，rect 为 0；用兜底尺寸仍把 d 算好，
+         避免窗口放大后丝线停在占位 "M0 0" */
+      var W = (gr.width || 180) + 240, H = gr.height || 260;
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      var dots = g.querySelectorAll(".gsn__dot");
+      for (var i = 0; i < units.length; i++) {
+        var u = units[i];
+        var idx = parseInt(u.getAttribute("data-idx"), 10) || 0;
+        var p = { x: gr.width - 20, y: 60 + idx * 38 };
+        if (dots[idx] && dots[idx].getBoundingClientRect) {
+          var r = dots[idx].getBoundingClientRect();
+          p = { x: r.left + r.width / 2 - gr.left,
+                y: r.top + r.height / 2 - gr.top };
+        }
+        var tx = W - 24, ty = p.y + 18 + idx * 12;
+        var d = "M" + p.x.toFixed(1) + " " + p.y.toFixed(1) +
+                " C" + (p.x + (tx - p.x) * 0.5).toFixed(1) + " " + p.y.toFixed(1) +
+                " " + (tx - (tx - p.x) * 0.35).toFixed(1) + " " + ty.toFixed(1) +
+                " " + tx.toFixed(1) + " " + ty.toFixed(1);
+        var paths = u.querySelectorAll("path");
+        for (var q = 0; q < paths.length; q++) paths[q].setAttribute("d", d);
+      }
+    }
+
+    layout();
+    if (window.addEventListener) {
+      window.addEventListener("resize", function () { layout(); }, { passive: true });
+    }
+    if (window.requestAnimationFrame) window.requestAnimationFrame(layout);
+  }
+
   /* ---------- cover ---------- */
   function renderCover() {
     var h = D.hero || {};
@@ -387,6 +578,7 @@
 
     set("cover-toc", sidenavHtml());
     initSidenav();
+    initCoverWires();
 
     /* 数据卡：可用状态 + 事实前两条，无编造，全部来自 content.js */
     var cards = [];
@@ -643,6 +835,7 @@
     renderGlobalSidenav();
     if (typeof R[page] === "function") R[page]();
     initGlobalSidenav();
+    initGlobalWires();
     initReveal();
   });
 })();

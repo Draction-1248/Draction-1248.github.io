@@ -360,12 +360,59 @@ a.note__title:hover { color: var(--lime); }
 .reveal { opacity: 0; transform: translateY(20px); transition: opacity .6s ease, transform .6s ease; }
 .reveal.is-in { opacity: 1; transform: none; }
 
-/* ---------- section sidebar (Editions .desktop-navigation) ----------
-   源码实证：原站以 --nav-row-start 错峰 + --hero-menu(0→1, scroll-driven)
-   经 smoothstep 逐行淡入；每项 = 文字(opacity .7) + 空心圆点，
-   hover / aria-current=location 时下划线 + 圆点实心(.3s ease-editions)；
-   弧网上的流动光点由 wire-pulse(stroke-dashoffset, 4s infinite) 实现。 */
+/* ---------- 丝线层（原站 wire-pulse / tether 机制，逐字复刻） ----------
+   源码实证：asset04.css @24607 定义 .wire-pulse；fall2026.html @32136
+   (mobile-navigation) 与 @133619 (content-rail-wire) 为 DOM 结构。
+   1. 原站每条丝线 <path d="M0 0"> 只是占位，真实 d 由 JS 按像素坐标
+      运行时计算；linearGradient 的 x1/y1/x2/y2 同样由 JS 写入。
+   2. 一条曲线 = tether(渐变描边) + 2 组 wire-pulse-group，每组 6 段
+      wire-pulse，stroke-opacity 依次 .16/.133/.107/.08/.053/.027。
+   3. 4s linear infinite + 组间 delay = calc(var(--wire-pulse-index)*-2s)。
+   下面 CSS 与原站一致，仅补 reduced-motion 下的静态可见兜底。 */
 @property --nav-progress { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+.cover__wires {
+  --wire-pulse-step: 6;
+  --wire-accent: #ffffff;
+  position: absolute; inset: 0; z-index: 1;
+  pointer-events: none; overflow: hidden;
+  color: #f4f4f4;
+}
+.cover__wires svg { display: block; width: 100%; height: 100%; }
+.cover__side, .cover__rail, .cover__viz { position: relative; z-index: 2; }
+.cover__wires.is-hidden { opacity: 0; transition: opacity .25s ease; }
+
+/* 原站 .wire-pulse（asset04.css @24607 原样） */
+.wire-pulse {
+  --wire-pulse-offset: calc((var(--wire-pulse-segment) + 1) * var(--wire-pulse-step) * 1px);
+  stroke-width: 1.25px;
+  stroke-dasharray: var(--wire-pulse-step) 200;
+}
+.wire-pulse-group { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .wire-pulse, .wire-pulse-group {
+    animation-duration: 4s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    animation-delay: calc(var(--wire-pulse-index) * -2s);
+  }
+  .wire-pulse { animation-name: wire-pulse; }
+  .wire-pulse-group { animation-name: wire-pulse-fade; }
+}
+@keyframes wire-pulse {
+  0% { stroke-dashoffset: var(--wire-pulse-offset); }
+  to { stroke-dashoffset: calc(var(--wire-pulse-offset) - 100px); }
+}
+@keyframes wire-pulse-fade { 0%, to { opacity: 0; } 10%, 80% { opacity: 1; } }
+
+/* 曲线本体：tether 渐变描边 / 同心弧 / 水平引导线，常显且不依赖动画 */
+.wire-tether, .wire-arc, .wire-guide { fill: none; vector-effect: non-scaling-stroke; }
+.wire-tether { stroke-width: .75; }
+.wire-arc { stroke: rgba(244, 244, 244, 0.28); stroke-width: 1; }
+.wire-guide { stroke: rgba(244, 244, 244, 0.30); stroke-width: 1; }
+.wire-unit.is-active .wire-arc,
+.wire-unit.is-active .wire-guide { stroke: var(--wire-accent); stroke-width: 1.5; }
+.wire-unit.is-active .wire-pulse { stroke: var(--wire-accent); }
 
 .sidenav {
   --curve-start: 44%;
@@ -378,26 +425,6 @@ a.note__title:hover { color: var(--lime); }
   animation: nav-intro 1.1s cubic-bezier(.16,1,.3,1) both;
 }
 @keyframes nav-intro { from { --nav-progress: 0; } to { --nav-progress: 1; } }
-.sidenav__arcs {
-  position: absolute; left: var(--curve-start); top: 0;
-  width: var(--arc-w); height: 100%;
-  overflow: visible; pointer-events: none;
-}
-.sidenav__grid path {
-  fill: none; stroke: rgba(244, 244, 244, 0.22);
-  stroke-width: 1; vector-effect: non-scaling-stroke;
-  transition: stroke .24s ease, stroke-width .24s ease;
-}
-.sidenav__grid path.is-active { stroke: var(--sidenav-accent); stroke-width: 2.2; }
-.sidenav__pulse {
-  fill: none; stroke: var(--sidenav-accent); stroke-width: 1.5;
-  stroke-dasharray: 4 96; vector-effect: non-scaling-stroke;
-  opacity: 0;
-  animation: wire-run 4s linear infinite, wire-fade 4s linear infinite;
-  animation-delay: var(--wire-delay, 0s);
-}
-@keyframes wire-run  { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-@keyframes wire-fade { 0%, 100% { opacity: 0; } 12%, 78% { opacity: .9; } }
 
 .sidenav__list { list-style: none; margin: 0; padding: 0; position: relative; z-index: 1; }
 .sidenav__item {
@@ -459,7 +486,6 @@ a.note__title:hover { color: var(--lime); }
 .sidenav__link:focus-visible::before, .sidenav__link:focus-visible::after,
 .sidenav__link[aria-current="location"]::before,
 .sidenav__link[aria-current="location"]::after { opacity: 1; }
-.sidenav.is-hidden .sidenav__arcs,
 .sidenav.is-hidden .sidenav__dot { opacity: 0; transition: opacity .25s ease; }
 
 /* ---------- global section sidebar (Editions .desktop-navigation) ----------
@@ -471,6 +497,8 @@ a.note__title:hover { color: var(--lime); }
    并额外用 aria-current=location 指示当前章节（原站仅有 hover 态）。 */
 .global-sidenav {
   --gsn-accent: #ffffff;
+  --wire-pulse-step: 6;
+  --wire-accent: #ffffff;
   position: fixed;
   left: 0; top: 56px; bottom: 4rem;
   width: clamp(158px, 13vw, 212px);
@@ -487,7 +515,16 @@ a.note__title:hover { color: var(--lime); }
               visibility .55s;
 }
 .global-sidenav.is-visible { opacity: 1; visibility: visible; transform: none; }
-.global-sidenav nav { pointer-events: auto; width: 100%; max-height: 100%; overflow-y: auto; }
+.global-sidenav nav { pointer-events: auto; width: 100%; max-height: 100%; overflow-y: auto; position: relative; z-index: 2; }
+/* 全站侧栏丝线：从每行圆点向右发散，复用原站 wire-pulse */
+.gsn__wires {
+  position: absolute; left: 0; top: 0;
+  width: calc(100% + 240px); height: 100%; z-index: 1;
+  pointer-events: none; color: #f4f4f4;
+}
+.gsn__wires svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gsn__wires .wire-guide { stroke: rgba(244, 244, 244, 0.22); }
+.gsn__wires .wire-unit.is-active .wire-guide { stroke: var(--wire-accent); }
 .gsn__cap {
   font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase;
   color: rgba(244, 244, 244, 0.55); margin-bottom: 12px;
@@ -570,8 +607,10 @@ a.note__title:hover { color: var(--lime); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
   .reveal { opacity: 1; transform: none; }
-  .sidenav, .sidenav__grid path, .sidenav__pulse { animation: none; }
+  .sidenav, .wire-tether, .wire-arc, .wire-guide { animation: none; }
   .sidenav__item { opacity: 1; }
-  .sidenav__grid path { opacity: 1; transition: none; }
-  .sidenav__pulse { opacity: 0; }
+  /* 减少动效时丝线本体仍完整可见，只关闭光点流动
+     （旧版把 pulse 设为 opacity:0，这正是「动效完全没有」的根因之一） */
+  .wire-pulse-group { opacity: .9; animation: none; }
+  .wire-pulse { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
 }

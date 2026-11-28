@@ -24,6 +24,8 @@ document.documentElement.setAttribute("data-theme",t);})();
 
 <!-- 封面：期刊式首屏 -->
 <section class="cover" id="top">
+  <!-- 丝线层：原站 wire-pulse / tether；所有 path 的 d 由 site.js 按真实像素坐标运行时计算 -->
+  <div class="cover__wires" id="cover-wires" aria-hidden="true"></div>
   <button class="arc-toggle" id="arc-toggle" type="button" aria-label="切换章节弧线图" aria-pressed="true" title="切换章节弧线图">
     <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
       <path d="M16 3v9M16 20v9M3 16h9M20 16h9M6.8 6.8l6.4 6.4M18.8 18.8l6.4 6.4M25.2 6.8l-6.4 6.4M13.2 18.8l-6.4 6.4"/>
