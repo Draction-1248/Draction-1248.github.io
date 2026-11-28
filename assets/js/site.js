@@ -300,13 +300,78 @@
           links.forEach(function (l) { l.removeAttribute("aria-current"); });
           a.setAttribute("aria-current", "location");
           currentIdx = a.getAttribute("data-idx");
-          setVar("--sidenav-accent", SECTION_COLORS[a.getAttribute("data-c")] || "#ffffff");
+          var color = SECTION_COLORS[a.getAttribute("data-c")] || "#ffffff";
+          setVar("--sidenav-accent", color);
           clearArcs();
           setActive(currentIdx, true);
+
+          /* 同一章节侦测结果同步给全站固定侧栏 */
+          var g = el("global-sidenav");
+          if (g && g.querySelectorAll) {
+            g.querySelectorAll(".gsn__link").forEach(function (l) {
+              l.removeAttribute("aria-current");
+            });
+            var ga = g.querySelector('.gsn__link[href="#' + en.target.id + '"]');
+            if (ga) ga.setAttribute("aria-current", "location");
+            if (g.style && g.style.setProperty) g.style.setProperty("--gsn-accent", color);
+          }
         });
       }, { rootMargin: "-35% 0px -55% 0px" });
       document.querySelectorAll(".ed-section").forEach(function (s) { io.observe(s); });
     }
+  }
+
+  /* ---------- global fixed section sidebar (Editions .desktop-navigation) ----------
+     与封面 .sidenav 并存、各司其职：封面内那套对应 hero-nav（弧线目录），
+     这一套对应 desktop-navigation（position:fixed，滚过 hero 后全站常驻）。
+     原站首屏隐藏、由 --hero-menu scroll timeline 逐行淡入；此处以滚动
+     位移驱动显隐，语义一致且不依赖 CSS scroll-timeline 兼容性。 */
+  function globalSidenavHtml() {
+    var items = CHAPTERS.map(function (c, i) {
+      return '<li class="gsn__item">' +
+        '<a class="gsn__link" data-idx="' + i + '" data-c="' + c.c +
+        '" href="' + c.hash + '">' +
+          '<span class="gsn__label">' + c.zh + "</span>" +
+          '<span class="gsn__dot" aria-hidden="true"></span>' +
+        "</a></li>";
+    }).join("");
+    return '<nav aria-label="Sections">' +
+             '<div class="gsn__cap">SECTIONS / ' +
+               String(CHAPTERS.length).padStart(2, "0") + "</div>" +
+             '<ol class="gsn__list">' + items + "</ol>" +
+           "</nav>";
+  }
+
+  function renderGlobalSidenav() {
+    /* 容器只存在于 index.html；子页缺元素时 set() 安全 no-op */
+    set("global-sidenav", globalSidenavHtml());
+  }
+
+  function initGlobalSidenav() {
+    var g = el("global-sidenav");
+    if (!g || !g.classList) return;
+    var cover = el("top");
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var y = window.scrollY || window.pageYOffset || 0;
+      var h = (cover && cover.getBoundingClientRect)
+        ? cover.getBoundingClientRect().height
+        : (window.innerHeight || 800);
+      /* 滚过封面约 45% 开始淡入，之后全站常驻 */
+      g.classList.toggle("is-visible", y > h * 0.45);
+    }
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      if (window.requestAnimationFrame) window.requestAnimationFrame(update);
+      else update();
+    }
+    if (window.addEventListener) {
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll, { passive: true });
+    }
+    update();
   }
 
   /* ---------- cover ---------- */
@@ -575,7 +640,9 @@
     renderNav(page);
     renderFooter();
     initTheme();
+    renderGlobalSidenav();
     if (typeof R[page] === "function") R[page]();
+    initGlobalSidenav();
     initReveal();
   });
 })();
