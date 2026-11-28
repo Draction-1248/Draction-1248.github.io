@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>关于 · 个人网站</title>
+<meta name="description" content="关于我、技术栈与学习路线">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f0f0f'/%3E%3Ctext x='16' y='21' font-size='14' font-family='monospace' text-anchor='middle' fill='%2349f190'%3ED%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>
+(function(){var t=null;try{t=localStorage.getItem("site-theme");}catch(e){}
+if(t!=="dark"&&t!=="light"){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";}
+document.documentElement.setAttribute("data-theme",t);})();
+</script>
+</head>
+<body data-page="about">
+<div id="nav"></div>
+
+<main>
+  <section class="pagehead" data-c="slate">
+    <div class="container">
+      <p class="ed-index">05 / ABOUT</p>
+      <h1 class="ed-title">关于我</h1>
+      <p class="ed-sub">身份、关注方向与当前在做的事。</p>
+      <div class="ed-more-row"><a class="btn" href="index.html">← 返回封面</a></div>
+    </div>
+  </section>
+
+  <section class="ed-section" data-c="slate" style="padding-top:52px" id="bio">
+    <div class="container reveal">
+      <div class="ed-head"><span class="ed-index">简介 / PROFILE</span></div>
+      <div class="prose" id="about-prose"></div>
+      <dl class="fact-list" id="about-facts"></dl>
+    </div>
+  </section>
+
+  <section class="ed-section" data-c="orange" style="padding-top:60px" id="stack">
+    <div class="container reveal">
+      <div class="ed-head"><span class="ed-index">03 / STACK</span><h2 class="ed-title">技术栈</h2></div>
+      <div id="about-skills"></div>
+    </div>
+  </section>
+
+  <section class="ed-section" data-c="purple" style="padding-top:60px" id="roadmap">
+    <div class="container reveal">
+      <div class="ed-head"><span class="ed-index">04 / ROADMAP</span><h2 class="ed-title">学习路线</h2></div>
+      <div id="about-roadmap"></div>
+    </div>
+  </section>
+
+  <section class="ed-section" data-c="slate" style="padding-top:60px">
+    <div class="container reveal">
+      <div class="ed-head"><span class="ed-index">联系 / CONTACT</span><h2 class="ed-title">找到我</h2></div>
+      <div class="linkwall" id="about-links"></div>
+      <p class="ecard__summary" style="margin-top:18px">邮箱：<span id="about-email"></span></p>
+    </div>
+  </section>
+</main>
+
+<div id="footer"></div>
+<script src="assets/js/content.js"></script>
+<script src="assets/js/site.js"></script>
+</body>
+</html>

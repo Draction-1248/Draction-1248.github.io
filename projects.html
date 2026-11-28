@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目 · 个人网站</title>
+<meta name="description" content="项目与作品列表">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b2005b'/%3E%3Ctext x='16' y='21' font-size='14' font-family='monospace' text-anchor='middle' fill='white'%3ED%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>
+(function(){var t=null;try{t=localStorage.getItem("site-theme");}catch(e){}
+if(t!=="dark"&&t!=="light"){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";}
+document.documentElement.setAttribute("data-theme",t);})();
+</script>
+</head>
+<body data-page="projects">
+<div id="nav"></div>
+
+<main>
+  <section class="pagehead" data-c="pink">
+    <div class="container">
+      <p class="ed-index">01 / PROJECTS / <span id="page-count">00</span></p>
+      <h1 class="ed-title">做过的事</h1>
+      <p class="ed-sub">课程项目、竞赛作品与自发折腾的东西。按标签筛选，点卡片外链查看详情。</p>
+      <div class="ed-more-row"><a class="btn" href="index.html">← 返回封面</a></div>
+    </div>
+  </section>
+
+  <section class="ed-section" data-c="pink" style="padding-top:52px">
+    <div class="container reveal">
+      <div class="filters" id="project-filters"></div>
+      <div class="grid grid--2" id="project-grid"></div>
+    </div>
+  </section>
+</main>
+
+<div id="footer"></div>
+<script src="assets/js/content.js"></script>
+<script src="assets/js/site.js"></script>
+</body>
+</html>
